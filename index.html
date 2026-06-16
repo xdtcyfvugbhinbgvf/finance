@@ -1,0 +1,154 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BrandOS v2</title>
+<style>
+body{font-family:Arial;margin:0;background:#f5f7fb}
+header{background:#0f2747;color:#fff;padding:16px}
+.wrap{padding:16px;max-width:1200px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.card{background:#fff;border-radius:12px;padding:14px}
+input,select,button{padding:10px;margin:4px;width:100%;box-sizing:border-box}
+button{background:#0f2747;color:white;border:none;border-radius:8px}
+table{width:100%;border-collapse:collapse;background:#fff}
+td,th{padding:8px;border-bottom:1px solid #ddd}
+h2{margin-top:24px}
+</style>
+</head>
+<body>
+<header><h1>BrandOS v2 — Учёт бренда одежды</h1></header>
+<div class="wrap">
+
+<div class="cards">
+<div class="card"><b>Баланс</b><div id="balance">0 ₸</div></div>
+<div class="card"><b>Доходы</b><div id="income">0 ₸</div></div>
+<div class="card"><b>Расходы</b><div id="expense">0 ₸</div></div>
+<div class="card"><b>Прибыль</b><div id="profit">0 ₸</div></div>
+<div class="card"><b>Выведено себе</b><div id="withdrawn">0 ₸</div></div>
+<div class="card"><b>Вложено</b><div id="invested">0 ₸</div></div>
+</div>
+
+<h2>Финансы</h2>
+<select id="type">
+<option>Доход</option>
+<option>Расход</option>
+<option>Вложение</option>
+<option>Вывод</option>
+</select>
+<input id="amount" type="number" placeholder="Сумма">
+<input id="desc" placeholder="Описание">
+<button onclick="addFinance()">Добавить операцию</button>
+
+<h2>Товары</h2>
+<input id="pname" placeholder="Название товара">
+<input id="pcost" type="number" placeholder="Себестоимость">
+<input id="pprice" type="number" placeholder="Цена продажи">
+<input id="pqty" type="number" placeholder="Количество">
+<button onclick="addProduct()">Добавить товар</button>
+
+<h2>Продажа</h2>
+<select id="sellProduct"></select>
+<input id="sellQty" type="number" value="1">
+<button onclick="sell()">Продать</button>
+
+<h2>Клиенты</h2>
+<input id="cname" placeholder="Имя клиента">
+<input id="ctg" placeholder="Telegram">
+<button onclick="addClient()">Добавить клиента</button>
+
+<h2>История операций</h2>
+<table><thead><tr><th>Дата</th><th>Тип</th><th>Описание</th><th>Сумма</th></tr></thead><tbody id="financeRows"></tbody></table>
+
+<h2>Товары</h2>
+<table><thead><tr><th>Название</th><th>Себестоимость</th><th>Цена</th><th>Остаток</th></tr></thead><tbody id="productRows"></tbody></table>
+
+</div>
+
+<script>
+let db=JSON.parse(localStorage.getItem('brandos')||'{"finance":[],"products":[],"clients":[]}');
+
+function save(){localStorage.setItem('brandos',JSON.stringify(db));render();}
+
+function addFinance(){
+db.finance.unshift({
+date:new Date().toLocaleString(),
+type:type.value,
+amount:+amount.value,
+desc:desc.value
+});
+save();
+}
+
+function addProduct(){
+db.products.push({
+name:pname.value,
+cost:+pcost.value,
+price:+pprice.value,
+qty:+pqty.value
+});
+save();
+}
+
+function sell(){
+let i=sellProduct.selectedIndex;
+if(i<0)return;
+let q=+sellQty.value;
+let p=db.products[i];
+if(p.qty<q)return alert("Недостаточно товара");
+p.qty-=q;
+
+db.finance.unshift({
+date:new Date().toLocaleString(),
+type:"Доход",
+amount:p.price*q,
+desc:"Продажа "+p.name
+});
+save();
+}
+
+function addClient(){
+db.clients.push({name:cname.value,tg:ctg.value});
+save();
+}
+
+function render(){
+let income=0,expense=0,invested=0,withdrawn=0,balance=0;
+
+financeRows.innerHTML="";
+db.finance.forEach(x=>{
+if(x.type=="Доход"){income+=x.amount;balance+=x.amount;}
+if(x.type=="Расход"){expense+=x.amount;balance-=x.amount;}
+if(x.type=="Вложение"){invested+=x.amount;balance+=x.amount;}
+if(x.type=="Вывод"){withdrawn+=x.amount;balance-=x.amount;}
+
+financeRows.innerHTML+=`<tr><td>${x.date}</td><td>${x.type}</td><td>${x.desc}</td><td>${x.amount}</td></tr>`;
+});
+
+productRows.innerHTML="";
+sellProduct.innerHTML="";
+db.products.forEach(p=>{
+productRows.innerHTML+=`<tr><td>${p.name}</td><td>${p.cost}</td><td>${p.price}</td><td>${p.qty}</td></tr>`;
+sellProduct.innerHTML+=`<option>${p.name}</option>`;
+});
+
+balance.innerText=balance.toLocaleString()+" ₸";
+income.innerText=income.toLocaleString()+" ₸";
+expense.innerText=expense.toLocaleString()+" ₸";
+profit.innerText=(income-expense).toLocaleString()+" ₸";
+withdrawn.innerText=withdrawn.toLocaleString()+" ₸";
+invested.innerText=invested.toLocaleString()+" ₸";
+
+document.getElementById('balance').innerText=balance.toLocaleString()+" ₸";
+document.getElementById('income').innerText=income.toLocaleString()+" ₸";
+document.getElementById('expense').innerText=expense.toLocaleString()+" ₸";
+document.getElementById('profit').innerText=(income-expense).toLocaleString()+" ₸";
+document.getElementById('withdrawn').innerText=withdrawn.toLocaleString()+" ₸";
+document.getElementById('invested').innerText=invested.toLocaleString()+" ₸";
+}
+render();
+</script>
+</body>
+</html>
